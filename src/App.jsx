@@ -9,7 +9,6 @@ import Uniform3DViewer from './components/Uniform3DViewer'
 import InventoryView from './components/InventoryView'
 import PartnersView from './components/PartnersView'
 import QuotationModal from './components/QuotationModal'
-import ComenteraWidget from './components/ComenteraWidget'
 import { Sparkles, ShieldAlert } from 'lucide-react'
 
 export default function App() {
@@ -27,24 +26,47 @@ export default function App() {
   const [cartItems, setCartItems] = useState([])
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [backendStatus, setBackendStatus] = useState(false)
+  const [backendChecking, setBackendChecking] = useState(true)
 
-  // URL del backend (Local o Render)
-  const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
+  // URL del backend: usa VITE_API_URL si existe; en localhost usa :8000 y en Vercel usa Render automáticamente
+  const isLocalHost =
+    typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname)
+  const API_URL =
+    import.meta.env.VITE_API_URL ||
+    (isLocalHost ? 'http://127.0.0.1:8000' : 'https://maquiser-api.onrender.com')
 
-  // Probar estado de conexión con FastAPI y Supabase
+  // Probar estado de conexión con FastAPI y Supabase (con reintento rápido mientras Render despierta)
   useEffect(() => {
+    let active = true
+    let timerId = null
+
     const checkBackend = async () => {
       try {
         const res = await fetch(`${API_URL}/`)
-        if (res.ok) setBackendStatus(true)
-        else setBackendStatus(false)
+        if (!active) return
+        if (res.ok) {
+          setBackendStatus(true)
+          setBackendChecking(false)
+          timerId = setTimeout(checkBackend, 25000)
+        } else {
+          setBackendStatus(false)
+          setBackendChecking(false)
+          timerId = setTimeout(checkBackend, 5000)
+        }
       } catch {
+        if (!active) return
         setBackendStatus(false)
+        setBackendChecking(false)
+        timerId = setTimeout(checkBackend, 5000)
       }
     }
+
     checkBackend()
-    const interval = setInterval(checkBackend, 15000)
-    return () => clearInterval(interval)
+    return () => {
+      active = false
+      if (timerId) clearTimeout(timerId)
+    }
   }, [API_URL])
 
   // Ajustar la pestaña activa al iniciar sesión según los permisos del usuario
@@ -108,6 +130,7 @@ export default function App() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         backendStatus={backendStatus}
+        backendChecking={backendChecking}
         cartCount={cartItems.length}
         onOpenCart={() => setIsModalOpen(true)}
         currentUser={currentUser}
@@ -208,9 +231,6 @@ export default function App() {
         onClearCart={handleClearCart}
         apiUrl={API_URL}
       />
-
-      {/* Widget Oficial Comentera • Feedback Visual (Paso 3.3 Guía Metodológica) */}
-      <ComenteraWidget />
 
       {/* Pie de Página del ERP */}
       <footer className="bg-white border-t border-slate-200 py-6 px-4 text-center text-xs text-slate-400 space-y-1">

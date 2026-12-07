@@ -8,6 +8,7 @@ export default function Navbar({
   activeTab,
   setActiveTab,
   backendStatus,
+  backendChecking = false,
   cartCount,
   onOpenCart,
   currentUser,
@@ -89,8 +90,18 @@ export default function Navbar({
             <div className="hidden lg:flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs">
               <Database className="w-3.5 h-3.5 text-emerald-600" />
               <span className="text-slate-500 font-medium">Supabase:</span>
-              <span className={`inline-block w-2 h-2 rounded-full ${backendStatus ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`}></span>
-              <span className="font-bold text-slate-800">{backendStatus ? 'Conectado' : 'Local'}</span>
+              <span
+                className={`inline-block w-2 h-2 rounded-full ${
+                  backendStatus
+                    ? 'bg-emerald-500 animate-pulse'
+                    : backendChecking
+                    ? 'bg-blue-500 animate-ping'
+                    : 'bg-amber-400'
+                }`}
+              ></span>
+              <span className="font-bold text-slate-800">
+                {backendStatus ? 'Conectado' : backendChecking ? 'Conectando...' : 'Local'}
+              </span>
             </div>
 
             {/* Estado de Integración Slack (Paso 3.2) */}
