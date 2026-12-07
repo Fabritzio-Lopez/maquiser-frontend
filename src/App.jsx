@@ -27,6 +27,7 @@ export default function App() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [backendStatus, setBackendStatus] = useState(false)
   const [backendChecking, setBackendChecking] = useState(true)
+  const [intelligentAlerts, setIntelligentAlerts] = useState([])
 
   // URL del backend: usa VITE_API_URL si existe; en localhost usa :8000 y en Vercel usa Render automáticamente
   const isLocalHost =
@@ -68,6 +69,19 @@ export default function App() {
       if (timerId) clearTimeout(timerId)
     }
   }, [API_URL])
+
+  // Cargar alertas inteligentes cuando el backend está activo
+  useEffect(() => {
+    if (!backendStatus) return
+    fetch(`${API_URL}/api/v1/alerts/intelligent`)
+      .then(res => res.json())
+      .then(data => {
+        if (data && Array.isArray(data.alerts)) {
+          setIntelligentAlerts(data.alerts)
+        }
+      })
+      .catch(() => {})
+  }, [API_URL, backendStatus])
 
   // Ajustar la pestaña activa al iniciar sesión según los permisos del usuario
   useEffect(() => {
@@ -131,6 +145,7 @@ export default function App() {
         setActiveTab={setActiveTab}
         backendStatus={backendStatus}
         backendChecking={backendChecking}
+        intelligentAlerts={intelligentAlerts}
         cartCount={cartItems.length}
         onOpenCart={() => setIsModalOpen(true)}
         currentUser={currentUser}
@@ -141,7 +156,12 @@ export default function App() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* 1. DASHBOARD EJECUTIVO */}
         {activeTab === 'dashboard' && userCanAccess('dashboard') && (
-          <DashboardView apiUrl={API_URL} setActiveTab={setActiveTab} />
+          <DashboardView
+            apiUrl={API_URL}
+            backendStatus={backendStatus}
+            setActiveTab={setActiveTab}
+            onAlertsUpdated={(rep) => setIntelligentAlerts(rep?.alerts || [])}
+          />
         )}
 
         {/* 2. VENTAS & CONTRATOS */}

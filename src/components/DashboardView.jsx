@@ -5,8 +5,9 @@ import {
   MessageSquare, Send, Bell, Hash, ExternalLink, Settings,
   Check, RefreshCw, AlertCircle, Sparkles
 } from 'lucide-react'
+import IntelligentAlertsPanel from './IntelligentAlertsPanel'
 
-export default function DashboardView({ apiUrl, setActiveTab }) {
+export default function DashboardView({ apiUrl, backendStatus, setActiveTab, onAlertsUpdated }) {
   const [kpis, setKpis] = useState({
     total_sales_bs: 76800.0,
     active_production_orders: 3,
@@ -14,6 +15,7 @@ export default function DashboardView({ apiUrl, setActiveTab }) {
     total_partners: 5,
     total_products_stock: 317,
   })
+  const [aiAlertsCount, setAiAlertsCount] = useState(3)
 
   // Estado de Integración con Slack (Paso 3.2 Guía Metodológica)
   const [slackStatus, setSlackStatus] = useState({
@@ -43,7 +45,7 @@ export default function DashboardView({ apiUrl, setActiveTab }) {
         if (data.webhook_url) setWebhookInput(data.webhook_url)
       })
       .catch(() => {})
-  }, [apiUrl])
+  }, [apiUrl, backendStatus])
 
   // Probar envío de notificación a Slack
   const handleTestSlack = async () => {
@@ -171,9 +173,9 @@ export default function DashboardView({ apiUrl, setActiveTab }) {
               Atención
             </span>
           </div>
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mt-4">Alerta Materia Prima</p>
-          <h3 className="text-2xl font-black text-slate-900 mt-1">{kpis.low_stock_alerts} Telas Críticas</h3>
-          <p className="text-[11px] text-amber-600 font-semibold mt-1">Popelina Oxford por debajo del mín.</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mt-4">Alertas Inteligentes</p>
+          <h3 className="text-2xl font-black text-slate-900 mt-1">{aiAlertsCount} Detectadas</h3>
+          <p className="text-[11px] text-amber-600 font-semibold mt-1">Inferencia MRP y Stock en vivo</p>
         </div>
 
         {/* KPI 4: Clientes e Instituciones */}
@@ -191,6 +193,19 @@ export default function DashboardView({ apiUrl, setActiveTab }) {
           <p className="text-[11px] text-slate-500 mt-1">Colegios y mineras en convenio</p>
         </div>
       </div>
+
+      {/* ============================================================================== */}
+      {/* SISTEMA INTELIGENTE DE ALERTAS (MOTOR AI-DSS + LÓGICA DIFUSA + MRP)           */}
+      {/* ============================================================================== */}
+      <IntelligentAlertsPanel
+        apiUrl={apiUrl}
+        backendStatus={backendStatus}
+        setActiveTab={setActiveTab}
+        onAlertsUpdated={(rep) => {
+          setAiAlertsCount(rep?.metrics?.total_alerts ?? 0)
+          if (onAlertsUpdated) onAlertsUpdated(rep)
+        }}
+      />
 
       {/* Resumen Operativo: Producción y Ventas Recientes */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
