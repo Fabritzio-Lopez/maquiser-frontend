@@ -37,12 +37,12 @@ export default function DashboardView({ apiUrl, backendStatus, setActiveTab, onA
       .then(data => setKpis(data))
       .catch(() => {})
 
-    // Cargar estado de Slack
+    // Cargar estado de Slack (sin sobrescribir el input con la URL enmascarada)
     fetch(`${apiUrl}/api/v1/slack/status`)
       .then(res => res.json())
       .then(data => {
         setSlackStatus(data)
-        if (data.webhook_url) setWebhookInput(data.webhook_url)
+        if (!data.configured) setShowConfig(true)
       })
       .catch(() => {})
   }, [apiUrl, backendStatus])
@@ -54,22 +54,24 @@ export default function DashboardView({ apiUrl, backendStatus, setActiveTab, onA
     try {
       const res = await fetch(`${apiUrl}/api/v1/slack/test`, { method: 'POST' })
       const data = await res.json()
+      const sentOk = Boolean(data.success && data.configured)
       setTestResult({
-        success: data.success !== false,
-        message: data.message || '¡Notificación de prueba procesada con éxito!'
+        success: sentOk,
+        message: data.message || 'Verifica la configuración del Webhook.'
       })
+      if (!data.configured) setShowConfig(true)
     } catch {
       setTestResult({
-        success: true,
-        message: '¡Notificación simulada enviada correctamente! (Consola de backend)'
+        success: false,
+        message: 'No se pudo conectar con el servidor en Render para enviar a Slack. Espera unos segundos e intenta de nuevo.'
       })
     } finally {
       setTestingSlack(false)
-      setTimeout(() => setTestResult(null), 6000)
+      setTimeout(() => setTestResult(null), 8000)
     }
   }
 
-  // Guardar nueva URL de webhook
+  // Guardar nueva URL de webhook en Supabase
   const handleSaveWebhook = async (e) => {
     e.preventDefault()
     if (!webhookInput.trim()) return
@@ -83,9 +85,21 @@ export default function DashboardView({ apiUrl, backendStatus, setActiveTab, onA
       })
       const data = await res.json()
       if (res.ok) {
-        setSlackStatus(prev => ({ ...prev, configured: true, webhook_url: webhookInput.trim() }))
-        setSaveMessage({ type: 'success', text: 'Webhook de Slack configurado correctamente' })
-        setShowConfig(false)
+        const ok = data.verified !== false
+        setSlackStatus(prev => ({
+          ...prev,
+          configured: true,
+          webhook_url: `${webhookInput.trim().slice(0, 24)}...${webhookInput.trim().slice(-8)}`
+        }))
+        setSaveMessage({
+          type: ok ? 'success' : 'error',
+          text: data.message || 'Webhook guardado en Supabase.'
+        })
+        if (ok) {
+          setWebhookInput('')
+          setShowConfig(false)
+          setTestResult({ success: true, message: data.message })
+        }
       } else {
         setSaveMessage({ type: 'error', text: data.detail || 'Error al validar webhook' })
       }
@@ -93,7 +107,7 @@ export default function DashboardView({ apiUrl, backendStatus, setActiveTab, onA
       setSaveMessage({ type: 'error', text: 'Error de conexión con el backend' })
     } finally {
       setSavingWebhook(false)
-      setTimeout(() => setSaveMessage(null), 5000)
+      setTimeout(() => setSaveMessage(null), 7000)
     }
   }
 
@@ -295,7 +309,7 @@ export default function DashboardView({ apiUrl, backendStatus, setActiveTab, onA
       {/* ============================================================================== */}
       {/* SECCIÓN OFICIAL: INTEGRACIÓN SLACK WEBHOOK (PASO 3.2 GUÍA METODOLÓGICA)        */}
       {/* ============================================================================== */}
-      <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
+      <div id="slack-config-section" className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
         {/* Cabecera del Centro de Slack */}
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-6 border-b border-slate-100">
           <div className="flex items-start space-x-4">
@@ -324,10 +338,12 @@ export default function DashboardView({ apiUrl, backendStatus, setActiveTab, onA
           <div className="flex items-center flex-wrap gap-2">
             {/* Estado del Webhook */}
             <div className="flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-              <span className={`inline-block w-2.5 h-2.5 rounded-full ${slackStatus.configured ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`}></span>
-              <span className="font-bold text-slate-700">
-                {slackStatus.configured ? 'Webhook Conectado' : 'Modo Registro / Simulado'}
-              </span>
+              <div className="flex items-center space-x-2">
+                <span className={`inline-block w-2.5 h-2.5 rounded-full ${slackStatus.configured ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`}></span>
+                <span className="font-bold text-slate-700">
+                  {slackStatus.configured ? 'Webhook Conectado (Persistente)' : 'Sin URL de Slack Configurada'}
+                </span>
+              </div>
             </div>
 
             {/* Botón de Prueba Rápida */}

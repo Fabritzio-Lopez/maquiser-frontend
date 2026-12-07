@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback, useRef } from 'react'
 import {
   BrainCircuit, AlertTriangle, ShieldCheck, Sparkles, TrendingUp,
   RefreshCw, Send, Play, RotateCcw, PackagePlus, ArrowRight,
@@ -87,6 +87,11 @@ export default function IntelligentAlertsPanel({ apiUrl, backendStatus, setActiv
   const [actionBusyId, setActionBusyId] = useState(null)
   const [slackNotice, setSlackNotice] = useState(null)
   const [sendingSlack, setSendingSlack] = useState(false)
+  const onAlertsUpdatedRef = useRef(onAlertsUpdated)
+
+  useEffect(() => {
+    onAlertsUpdatedRef.current = onAlertsUpdated
+  }, [onAlertsUpdated])
 
   const fetchIntelligentReport = useCallback(async () => {
     setLoading(true)
@@ -95,14 +100,14 @@ export default function IntelligentAlertsPanel({ apiUrl, backendStatus, setActiv
       if (res.ok) {
         const data = await res.json()
         setReport(data)
-        if (onAlertsUpdated) onAlertsUpdated(data)
+        if (onAlertsUpdatedRef.current) onAlertsUpdatedRef.current(data)
       }
     } catch {
       // Mantiene datos locales si la API aún está despertando
     } finally {
       setLoading(false)
     }
-  }, [apiUrl, onAlertsUpdated])
+  }, [apiUrl])
 
   useEffect(() => {
     fetchIntelligentReport()
@@ -166,12 +171,20 @@ export default function IntelligentAlertsPanel({ apiUrl, backendStatus, setActiv
     try {
       const res = await fetch(`${apiUrl}/api/v1/alerts/notify-slack`, { method: 'POST' })
       const data = await res.json()
-      setSlackNotice({ ok: data.success !== false, text: data.message })
+      const sentOk = Boolean(data.success && data.configured)
+      setSlackNotice({
+        ok: sentOk,
+        needsConfig: !data.configured,
+        text: data.message || 'No se pudo enviar la alerta a Slack.'
+      })
     } catch {
-      setSlackNotice({ ok: false, text: 'Error al despachar diagnóstico hacia Slack.' })
+      setSlackNotice({
+        ok: false,
+        needsConfig: false,
+        text: 'No se pudo conectar con el backend en Render. Espera unos segundos a que despierte e intenta nuevamente.'
+      })
     } finally {
       setSendingSlack(false)
-      setTimeout(() => setSlackNotice(null), 6000)
     }
   }
 
@@ -236,13 +249,25 @@ export default function IntelligentAlertsPanel({ apiUrl, backendStatus, setActiv
       {/* Aviso de resultado */}
       {slackNotice && (
         <div
-          className={`p-3.5 rounded-2xl text-xs font-bold flex items-center justify-between ${
+          className={`p-3.5 rounded-2xl text-xs font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
             slackNotice.ok
               ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-rose-50 text-rose-800 border border-rose-200'
+              : 'bg-amber-50 text-amber-900 border border-amber-300'
           }`}
         >
           <span>{slackNotice.text}</span>
+          {slackNotice.needsConfig && (
+            <button
+              type="button"
+              onClick={() => {
+                const el = document.getElementById('slack-config-section')
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+              }}
+              className="px-3 py-1.5 rounded-xl bg-[#4A154B] hover:bg-[#3B113C] text-white text-[11px] font-bold whitespace-nowrap"
+            >
+              Configurar Webhook de Slack ↓
+            </button>
+          )}
         </div>
       )}
 
