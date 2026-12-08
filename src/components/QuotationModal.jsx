@@ -1,7 +1,7 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { X, Send, Trash2, CheckCircle2, ShieldAlert } from 'lucide-react'
 
-export default function QuotationModal({ isOpen, onClose, cartItems, onRemoveItem, onClearCart, apiUrl }) {
+export default function QuotationModal({ isOpen, onClose, cartItems, onRemoveItem, onClearCart, apiUrl, currentUser }) {
   const [formData, setFormData] = useState({
     institution: '',
     contactName: '',
@@ -11,6 +11,19 @@ export default function QuotationModal({ isOpen, onClose, cartItems, onRemoveIte
   })
   const [submitted, setSubmitted] = useState(false)
   const [isSending, setIsSending] = useState(false)
+
+  // Pre-cargar nombre e institución si el usuario ingresó con rol Cliente
+  useEffect(() => {
+    if (isOpen && currentUser?.role === 'cliente') {
+      setFormData(prev => ({
+        ...prev,
+        institution: prev.institution || currentUser.institution || 'Cliente Independiente',
+        contactName: prev.contactName || currentUser.name || '',
+        email: prev.email || (currentUser.email !== 'cliente.visitante@maquiser.bo' ? currentUser.email : ''),
+        phone: prev.phone || currentUser.phone || '',
+      }))
+    }
+  }, [isOpen, currentUser])
 
   if (!isOpen) return null
 

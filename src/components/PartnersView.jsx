@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { Users, Plus, Search, Building2, GraduationCap, Phone, Mail, MapPin } from 'lucide-react'
+import { Users, Plus, Search, Building2, GraduationCap, Phone, Mail, MapPin, UserCheck, Clock } from 'lucide-react'
 
 export default function PartnersView({ apiUrl, backendStatus }) {
   const [partners, setPartners] = useState([])
+  const [clientLogs, setClientLogs] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [filterType, setFilterType] = useState('todos')
@@ -18,6 +19,13 @@ export default function PartnersView({ apiUrl, backendStatus }) {
         setLoading(false)
       })
       .catch(() => setLoading(false))
+
+    fetch(`${apiUrl}/api/v1/auth/client-logs`)
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) setClientLogs(data)
+      })
+      .catch(() => {})
   }
 
   useEffect(() => {
@@ -157,6 +165,72 @@ export default function PartnersView({ apiUrl, backendStatus }) {
             </div>
           </div>
         ))}
+      </div>
+
+      {/* Bitácora de Ingresos de Clientes (Showroom 3D & Catálogo) */}
+      <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+          <div>
+            <span className="text-[10px] font-black uppercase tracking-wider text-cyan-700 bg-cyan-50 px-2.5 py-0.5 rounded-full border border-cyan-200">
+              Auditoría de Visitantes • Portal Clientes
+            </span>
+            <h3 className="text-lg font-black text-slate-900 mt-1">
+              Registro de Ingresos de Clientes al Sistema
+            </h3>
+            <p className="text-xs text-slate-500">
+              Visitantes externos (independientes o de empresas/colegios) registrados en Supabase PostgreSQL al ingresar al Catálogo y Visor 3D.
+            </p>
+          </div>
+          <span className="text-xs font-bold text-cyan-800 bg-cyan-50 px-3 py-1.5 rounded-xl border border-cyan-200">
+            {clientLogs.length} ingresos registrados
+          </span>
+        </div>
+
+        {clientLogs.length === 0 ? (
+          <p className="text-xs text-slate-400 italic py-4 text-center bg-slate-50 rounded-2xl border border-slate-100">
+            Aún no hay ingresos registrados desde el Portal Clientes.
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-slate-200">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-black">
+                <tr>
+                  <th className="py-2.5 px-4">Cliente</th>
+                  <th className="py-2.5 px-4">Institución / Tipo</th>
+                  <th className="py-2.5 px-4">Contacto</th>
+                  <th className="py-2.5 px-4 text-right">Fecha y Hora</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {clientLogs.map((log) => (
+                  <tr key={log.id} className="hover:bg-slate-50/80">
+                    <td className="py-2.5 px-4 font-bold text-slate-900 flex items-center space-x-2">
+                      <UserCheck className="w-3.5 h-3.5 text-cyan-600" />
+                      <span>{log.client_name}</span>
+                    </td>
+                    <td className="py-2.5 px-4">
+                      {log.institution_name ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-bold text-[11px] border border-blue-200">
+                          {log.institution_name}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold text-[11px]">
+                          Cliente Independiente
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-4 text-slate-500">
+                      {[log.phone, log.email].filter(Boolean).join(' • ') || '—'}
+                    </td>
+                    <td className="py-2.5 px-4 text-right text-slate-500 font-mono text-[11px]">
+                      {log.accessed_at ? new Date(log.accessed_at).toLocaleString('es-BO') : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Modal Nueva Institución */}

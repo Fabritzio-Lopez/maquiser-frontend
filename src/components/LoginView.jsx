@@ -110,12 +110,20 @@ export const PRECONFIGURED_USERS = [
 ]
 
 export default function LoginView({ apiUrl, onLogin }) {
+  const [loginMode, setLoginMode] = useState('staff') // 'staff' | 'cliente'
   const [username, setUsername] = useState('fabritzio')
   const [password, setPassword] = useState('Admin2026!')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [selectedPresetUser, setSelectedPresetUser] = useState(PRECONFIGURED_USERS[0])
+
+  // Estado para ingreso de Cliente (independiente o institución)
+  const [clientName, setClientName] = useState('')
+  const [clientType, setClientType] = useState('independiente') // 'independiente' | 'institucion'
+  const [institutionName, setInstitutionName] = useState('')
+  const [clientPhone, setClientPhone] = useState('')
+  const [clientEmail, setClientEmail] = useState('')
 
   // Inicio de sesión manual
   const handleSubmit = async (e) => {
@@ -163,6 +171,7 @@ export default function LoginView({ apiUrl, onLogin }) {
 
   // Selección rápida de usuario preconfigurado
   const handleSelectPreset = (u) => {
+    setLoginMode('staff')
     setSelectedPresetUser(u)
     setUsername(u.username)
     setPassword(u.password)
@@ -172,6 +181,51 @@ export default function LoginView({ apiUrl, onLogin }) {
   // Acceso directo con un clic
   const handleDirectLogin = (u) => {
     onLogin(u)
+  }
+
+  // Registro e ingreso de Cliente (independiente o institución) en Supabase
+  const handleClientLogin = async (e) => {
+    e.preventDefault()
+    setError('')
+    const cleanName = clientName.trim()
+    const cleanInst = institutionName.trim()
+
+    if (cleanName.length < 2) {
+      setError('Por favor ingresa tu nombre completo para registrar tu ingreso.')
+      return
+    }
+    if (clientType === 'institucion' && cleanInst.length < 2) {
+      setError('Ingresa el nombre de la empresa, colegio u organización, o selecciona "Cliente Independiente".')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const res = await fetch(`${apiUrl}/api/v1/auth/client-login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_name: cleanName,
+          client_type: clientType,
+          institution_name: cleanInst || null,
+          phone: clientPhone.trim() || null,
+          email: clientEmail.trim() || null,
+        })
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.detail || 'No se pudo registrar el ingreso del cliente.')
+      }
+      onLogin({
+        ...data.user,
+        avatar_initials: cleanName.slice(0, 2).toUpperCase(),
+        phone: clientPhone.trim() || '',
+      })
+    } catch (err) {
+      setError(`Error al registrar ingreso en la base de datos: ${err.message}`)
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -196,10 +250,40 @@ export default function LoginView({ apiUrl, onLogin }) {
                 </div>
               </div>
 
-              <h2 className="text-xl font-black text-slate-900">Iniciar Sesión</h2>
+              <h2 className="text-xl font-black text-slate-900">
+                {loginMode === 'cliente' ? 'Ingreso de Cliente / Visitante' : 'Iniciar Sesión'}
+              </h2>
               <p className="text-xs text-slate-500 mt-1">
-                Ingresa tus credenciales o selecciona una de las 5 cuentas preconfiguradas.
+                {loginMode === 'cliente'
+                  ? 'Registra tu nombre (y tu institución si aplica) para explorar el Catálogo, Visor 3D y solicitar cotizaciones.'
+                  : 'Ingresa tus credenciales o selecciona una de las cuentas del equipo o Portal Cliente.'}
               </p>
+
+              {/* Selector de Modo: Personal Interno vs Cliente */}
+              <div className="grid grid-cols-2 gap-2 mt-4 p-1 bg-slate-100 rounded-2xl">
+                <button
+                  type="button"
+                  onClick={() => { setLoginMode('staff'); setError('') }}
+                  className={`py-2 px-3 rounded-xl text-xs font-black transition-all ${
+                    loginMode === 'staff'
+                      ? 'bg-white text-blue-700 shadow-sm'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Personal Interno (5 Roles)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setLoginMode('cliente'); setError('') }}
+                  className={`py-2 px-3 rounded-xl text-xs font-black transition-all ${
+                    loginMode === 'cliente'
+                      ? 'bg-cyan-600 text-white shadow-sm'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Soy Cliente / Cotizar
+                </button>
+              </div>
             </div>
 
             {/* Alerta de Error */}
@@ -210,7 +294,113 @@ export default function LoginView({ apiUrl, onLogin }) {
               </div>
             )}
 
-            {/* Formulario */}
+            {/* Formulario según modo */}
+            {loginMode === 'cliente' ? (
+              <form onSubmit={handleClientLogin} className="space-y-3.5">
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">
+                    Tu Nombre Completo *
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      required
+                      value={clientName}
+                      onChange={(e) => setClientName(e.target.value)}
+                      placeholder="Ej. María Fernanda Quispe"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 focus:ring-2 focus:ring-cyan-600 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">
+                    Tipo de Cliente
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setClientType('independiente')}
+                      className={`py-2 px-2.5 rounded-xl border text-[11px] font-bold transition-all ${
+                        clientType === 'independiente'
+                          ? 'bg-cyan-50 border-cyan-500 text-cyan-900'
+                          : 'bg-white border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      Cliente Independiente
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setClientType('institucion')}
+                      className={`py-2 px-2.5 rounded-xl border text-[11px] font-bold transition-all ${
+                        clientType === 'institucion'
+                          ? 'bg-cyan-50 border-cyan-500 text-cyan-900'
+                          : 'bg-white border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      Empresa / Colegio / Org.
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">
+                    Institución, Empresa u Organización{' '}
+                    <span className="text-slate-400 font-normal">
+                      {clientType === 'institucion' ? '*' : '(Opcional si es independiente)'}
+                    </span>
+                  </label>
+                  <div className="relative">
+                    <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      required={clientType === 'institucion'}
+                      value={institutionName}
+                      onChange={(e) => setInstitutionName(e.target.value)}
+                      placeholder="Ej. Colegio San Ignacio / Constructora Andina"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 focus:ring-2 focus:ring-cyan-600 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                      Teléfono / WhatsApp <span className="text-slate-400 font-normal">(Opcional)</span>
+                    </label>
+                    <input
+                      type="tel"
+                      value={clientPhone}
+                      onChange={(e) => setClientPhone(e.target.value)}
+                      placeholder="+591 7XXXXXXX"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-cyan-600 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                      Correo <span className="text-slate-400 font-normal">(Opcional)</span>
+                    </label>
+                    <input
+                      type="email"
+                      value={clientEmail}
+                      onChange={(e) => setClientEmail(e.target.value)}
+                      placeholder="cliente@correo.com"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-cyan-600 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-3 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-black text-xs shadow-xl shadow-cyan-500/20 active:scale-98 transition-all flex items-center justify-center space-x-2"
+                >
+                  <span>{loading ? 'Registrando en Supabase...' : 'Registrar Ingreso y Ver Catálogo 3D'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </form>
+            ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
@@ -270,6 +460,7 @@ export default function LoginView({ apiUrl, onLogin }) {
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
+            )}
           </div>
 
           <div className="pt-6 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
@@ -287,7 +478,7 @@ export default function LoginView({ apiUrl, onLogin }) {
             <div className="flex justify-between items-center">
               <div>
                 <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 bg-purple-100 px-2.5 py-0.5 rounded-full">
-                  Acceso Rápido • 5 Roles
+                  Acceso Rápido • 6 Roles (Incl. Cliente)
                 </span>
                 <h3 className="text-sm font-black text-slate-900 mt-1">Cuentas Preconfiguradas para Pruebas</h3>
               </div>
@@ -342,6 +533,41 @@ export default function LoginView({ apiUrl, onLogin }) {
                   </div>
                 )
               })}
+
+              {/* 6ta Tarjeta: Rol Cliente / Visitante Externo */}
+              <div
+                onClick={() => {
+                  setLoginMode('cliente')
+                  setError('')
+                }}
+                className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
+                  loginMode === 'cliente'
+                    ? 'bg-cyan-50 border-cyan-600 shadow-md ring-1 ring-cyan-500/20'
+                    : 'bg-cyan-50/50 border-cyan-200 hover:bg-cyan-50 hover:border-cyan-400'
+                }`}
+              >
+                <div className="flex items-center space-x-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-cyan-600 text-white font-black text-xs flex items-center justify-center flex-shrink-0 shadow-sm">
+                    CL
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center space-x-1.5 flex-wrap">
+                      <span className="font-extrabold text-xs text-slate-900 truncate">Cliente / Institución</span>
+                      <span className="text-[9px] font-black px-1.5 py-0.2 rounded border bg-cyan-100 text-cyan-900 border-cyan-300">
+                        Portal Clientes
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 truncate mt-0.5">
+                      Catálogo • Visor 3D • Cotizaciones (Registra nombre/empresa)
+                    </p>
+                  </div>
+                </div>
+
+                <span className="ml-2 px-2.5 py-1.5 rounded-xl bg-cyan-700 text-white font-bold text-[10px] whitespace-nowrap shadow-sm flex items-center space-x-1">
+                  <span>Registrar</span>
+                  <ChevronRight className="w-3 h-3" />
+                </span>
+              </div>
             </div>
           </div>
 

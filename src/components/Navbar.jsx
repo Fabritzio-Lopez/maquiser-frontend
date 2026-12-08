@@ -106,91 +106,95 @@ export default function Navbar({
               </span>
             </div>
 
-            {/* Estado de Integración Slack (Paso 3.2) */}
-            <div
-              onClick={() => setActiveTab('dashboard')}
-              className="hidden xl:flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-purple-50 hover:bg-purple-100 border border-purple-200 text-xs cursor-pointer transition-all"
-              title="Click para ver configuración y pruebas de Slack en el Dashboard"
-            >
-              <MessageSquare className="w-3.5 h-3.5 text-purple-700" />
-              <span className="text-purple-700 font-bold">Slack:</span>
-              <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span className="font-extrabold text-slate-800">Paso 3.2</span>
-            </div>
+            {/* Estado de Integración Slack y Campana IA (solo personal interno) */}
+            {currentUser?.role !== 'cliente' && (
+              <>
+                <div
+                  onClick={() => setActiveTab('dashboard')}
+                  className="hidden xl:flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-purple-50 hover:bg-purple-100 border border-purple-200 text-xs cursor-pointer transition-all"
+                  title="Click para ver configuración y pruebas de Slack en el Dashboard"
+                >
+                  <MessageSquare className="w-3.5 h-3.5 text-purple-700" />
+                  <span className="text-purple-700 font-bold">Slack:</span>
+                  <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span className="font-extrabold text-slate-800">Paso 3.2</span>
+                </div>
 
-            {/* Campana de Alertas Inteligentes (AI-DSS) */}
-            <div className="relative">
-              <button
-                onClick={() => {
-                  setAlertsDropdownOpen(!alertsDropdownOpen)
-                  setUserDropdownOpen(false)
-                }}
-                className="relative p-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 transition-all"
-                title="Sistema de Alertas Inteligentes (Motor AI-DSS)"
-              >
-                <Bell className="w-4 h-4" />
-                {intelligentAlerts.length > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-rose-600 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow">
-                    {intelligentAlerts.length}
-                  </span>
-                )}
-              </button>
+                {/* Campana de Alertas Inteligentes (AI-DSS) */}
+                <div className="relative">
+                  <button
+                    onClick={() => {
+                      setAlertsDropdownOpen(!alertsDropdownOpen)
+                      setUserDropdownOpen(false)
+                    }}
+                    className="relative p-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 transition-all"
+                    title="Sistema de Alertas Inteligentes (Motor AI-DSS)"
+                  >
+                    <Bell className="w-4 h-4" />
+                    {intelligentAlerts.length > 0 && (
+                      <span className="absolute -top-1 -right-1 bg-rose-600 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow">
+                        {intelligentAlerts.length}
+                      </span>
+                    )}
+                  </button>
 
-              {alertsDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-2xl border border-indigo-200 p-3 z-50 animate-fadeIn space-y-2.5">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <div className="flex items-center space-x-1.5">
-                      <BrainCircuit className="w-4 h-4 text-indigo-600" />
-                      <span className="text-xs font-black text-slate-900">Alertas Inteligentes (AI-DSS)</span>
-                    </div>
-                    <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">
-                      {intelligentAlerts.length} activas
-                    </span>
-                  </div>
-
-                  {intelligentAlerts.length === 0 ? (
-                    <p className="text-xs text-slate-500 py-3 text-center">
-                      Planta estable. Sin alertas críticas detectadas.
-                    </p>
-                  ) : (
-                    <div className="max-h-64 overflow-y-auto space-y-2">
-                      {intelligentAlerts.slice(0, 4).map((al) => (
-                        <div key={al.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                          <div className="flex justify-between items-center">
-                            <span
-                              className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase ${
-                                al.severity === 'CRITICA'
-                                  ? 'bg-rose-600 text-white'
-                                  : al.severity === 'PREVENTIVA'
-                                  ? 'bg-amber-500 text-slate-950'
-                                  : 'bg-indigo-600 text-white'
-                              }`}
-                            >
-                              {al.severity}
-                            </span>
-                            <span className="text-[10px] font-bold text-slate-500">Riesgo: {al.score}%</span>
-                          </div>
-                          <p className="font-bold text-slate-900 leading-tight">{al.title}</p>
-                          <p className="text-[11px] text-slate-600 leading-snug">{al.recommendation}</p>
+                  {alertsDropdownOpen && (
+                    <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-2xl border border-indigo-200 p-3 z-50 animate-fadeIn space-y-2.5">
+                      <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                        <div className="flex items-center space-x-1.5">
+                          <BrainCircuit className="w-4 h-4 text-indigo-600" />
+                          <span className="text-xs font-black text-slate-900">Alertas Inteligentes (AI-DSS)</span>
                         </div>
-                      ))}
-                    </div>
-                  )}
+                        <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">
+                          {intelligentAlerts.length} activas
+                        </span>
+                      </div>
 
-                  {currentUser?.allowed_tabs?.includes('dashboard') && (
-                    <button
-                      onClick={() => {
-                        setAlertsDropdownOpen(false)
-                        setActiveTab('dashboard')
-                      }}
-                      className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all"
-                    >
-                      Abrir Panel Inteligente en Dashboard
-                    </button>
+                      {intelligentAlerts.length === 0 ? (
+                        <p className="text-xs text-slate-500 py-3 text-center">
+                          Planta estable. Sin alertas críticas detectadas.
+                        </p>
+                      ) : (
+                        <div className="max-h-64 overflow-y-auto space-y-2">
+                          {intelligentAlerts.slice(0, 4).map((al) => (
+                            <div key={al.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                              <div className="flex justify-between items-center">
+                                <span
+                                  className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase ${
+                                    al.severity === 'CRITICA'
+                                      ? 'bg-rose-600 text-white'
+                                      : al.severity === 'PREVENTIVA'
+                                      ? 'bg-amber-500 text-slate-950'
+                                      : 'bg-indigo-600 text-white'
+                                  }`}
+                                >
+                                  {al.severity}
+                                </span>
+                                <span className="text-[10px] font-bold text-slate-500">Riesgo: {al.score}%</span>
+                              </div>
+                              <p className="font-bold text-slate-900 leading-tight">{al.title}</p>
+                              <p className="text-[11px] text-slate-600 leading-snug">{al.recommendation}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {currentUser?.allowed_tabs?.includes('dashboard') && (
+                        <button
+                          onClick={() => {
+                            setAlertsDropdownOpen(false)
+                            setActiveTab('dashboard')
+                          }}
+                          className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all"
+                        >
+                          Abrir Panel Inteligente en Dashboard
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
+              </>
+            )}
 
             {/* Carrito de Cotización */}
             <button

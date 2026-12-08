@@ -190,7 +190,12 @@ export default function App() {
                 Prendas en inventario conectadas mediante API REST a la base de datos PostgreSQL en Supabase.
               </p>
             </div>
-            <Catalog apiUrl={API_URL} backendStatus={backendStatus} onAddToCart={handleAddToCart} />
+            <Catalog
+              apiUrl={API_URL}
+              backendStatus={backendStatus}
+              canEdit={currentUser.role !== 'cliente' && currentUser.can_edit_catalog !== false}
+              onAddToCart={handleAddToCart}
+            />
           </div>
         )}
 
@@ -252,6 +257,7 @@ export default function App() {
         onRemoveItem={handleRemoveItem}
         onClearCart={handleClearCart}
         apiUrl={API_URL}
+        currentUser={currentUser}
       />
 
       {/* Pie de Página del ERP */}

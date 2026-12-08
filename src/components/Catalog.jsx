@@ -53,7 +53,7 @@ const DEMO_PRODUCTS = [
   }
 ]
 
-export default function Catalog({ apiUrl, backendStatus, onAddToCart }) {
+export default function Catalog({ apiUrl, backendStatus, canEdit = true, onAddToCart }) {
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -155,13 +155,19 @@ export default function Catalog({ apiUrl, backendStatus, onAddToCart }) {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
 
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-md shadow-blue-500/20 active:scale-95 transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nuevo Producto</span>
-          </button>
+          {canEdit ? (
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-md shadow-blue-500/20 active:scale-95 transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nuevo Producto</span>
+            </button>
+          ) : (
+            <span className="px-3.5 py-2 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-800 text-xs font-bold">
+              Modo Cliente • Selecciona prendas para cotizar
+            </span>
+          )}
         </div>
       </div>
 
@@ -253,8 +259,8 @@ export default function Catalog({ apiUrl, backendStatus, onAddToCart }) {
         </div>
       )}
 
-      {/* Modal para Registrar Nuevo Producto en Supabase */}
-      {showAddModal && (
+      {/* Modal para Registrar Nuevo Producto en Supabase (solo personal autorizado) */}
+      {canEdit && showAddModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
             <h3 className="text-xl font-extrabold text-slate-900">Registrar Producto en Supabase</h3>
