@@ -26,7 +26,7 @@ export default function Navbar({
     { id: 'catalog', label: 'Catálogo', icon: Layers },
     { id: 'customizer', label: 'Visor 3D', icon: Box, badge: 'GLB' },
     { id: 'inventory', label: 'Inventario', icon: Package },
-    { id: 'partners', label: 'Colegios', icon: Users },
+    { id: 'partners', label: 'Clientes y Prov.', icon: Users },
   ]
 
   // Filtrar los módulos según los permisos del usuario activo (RBAC)

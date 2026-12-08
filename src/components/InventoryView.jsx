@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import {
   Package, AlertTriangle, CheckCircle2, Layers, MapPin,
-  Search, Plus, X, ArrowUpRight, RefreshCw, Sparkles
+  Search, Plus, X, ArrowUpRight, RefreshCw, Sparkles, Truck
 } from 'lucide-react'
 
 export default function InventoryView({ apiUrl, backendStatus, canEdit = true }) {
@@ -18,6 +18,18 @@ export default function InventoryView({ apiUrl, backendStatus, canEdit = true })
   const [submitting, setSubmitting] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
+  const [showSupplierModal, setShowSupplierModal] = useState(false)
+  const [suppliers, setSuppliers] = useState([])
+  const [loadingSuppliers, setLoadingSuppliers] = useState(false)
+  const [newSupplier, setNewSupplier] = useState({
+    name: '',
+    ciudad: 'Cochabamba',
+    street: '',
+    phone: '',
+    email: '',
+    nit_ci: '',
+    productos_ofertados: ''
+  })
 
   // Formulario de nuevo insumo
   const [newInsumo, setNewInsumo] = useState({
@@ -43,9 +55,58 @@ export default function InventoryView({ apiUrl, backendStatus, canEdit = true })
       .catch(() => setLoading(false))
   }
 
+  const fetchSuppliers = () => {
+    setLoadingSuppliers(true)
+    fetch(`${apiUrl}/api/v1/suppliers`)
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) {
+          setSuppliers(data)
+        }
+        setLoadingSuppliers(false)
+      })
+      .catch(() => setLoadingSuppliers(false))
+  }
+
   useEffect(() => {
     fetchInventory()
+    fetchSuppliers()
   }, [apiUrl, backendStatus])
+
+  const handleCreateSupplier = async (e) => {
+    e.preventDefault()
+    setSubmitting(true)
+    setErrorMsg('')
+    setSuccessMsg('')
+    try {
+      const res = await fetch(`${apiUrl}/api/v1/suppliers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...newSupplier,
+          tipo_cliente: 'proveedor'
+        })
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.detail || 'Error al registrar proveedor')
+      setSuppliers([data, ...suppliers])
+      setShowSupplierModal(false)
+      setNewSupplier({
+        name: '',
+        ciudad: 'Cochabamba',
+        street: '',
+        phone: '',
+        email: '',
+        nit_ci: '',
+        productos_ofertados: ''
+      })
+      setSuccessMsg(`¡Proveedor "${data.name}" registrado permanentemente en Supabase!`)
+    } catch (err) {
+      setErrorMsg(err.message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   // Crear nuevo insumo en PostgreSQL / Supabase
   const handleCreateInsumo = async (e) => {
@@ -193,13 +254,25 @@ export default function InventoryView({ apiUrl, backendStatus, canEdit = true })
           </button>
 
           {canEdit ? (
-            <button
-              onClick={() => setShowCreateModal(true)}
-              className="flex-1 sm:flex-none flex items-center justify-center space-x-2 px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow-xl shadow-blue-500/20 active:scale-95 transition-all"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Registrar Nuevo Insumo</span>
-            </button>
+            <>
+              <button
+                onClick={() => {
+                  fetchSuppliers()
+                  setShowSupplierModal(true)
+                }}
+                className="flex items-center justify-center space-x-2 px-4 py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs shadow-lg shadow-amber-500/20 active:scale-95 transition-all"
+              >
+                <Truck className="w-4 h-4" />
+                <span>Proveedores ({suppliers.length})</span>
+              </button>
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="flex-1 sm:flex-none flex items-center justify-center space-x-2 px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow-xl shadow-blue-500/20 active:scale-95 transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Registrar Nuevo Insumo</span>
+              </button>
+            </>
           ) : (
             <div className="px-4 py-2.5 rounded-2xl bg-slate-100 border border-slate-200 text-slate-500 text-xs font-bold flex items-center space-x-1.5">
               <span>Modo Consulta (Solo Lectura)</span>
@@ -597,6 +670,182 @@ export default function InventoryView({ apiUrl, backendStatus, canEdit = true })
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Registro y Directorio de Proveedores Textiles */}
+      {showSupplierModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-3xl w-full p-6 shadow-2xl border border-slate-200 my-4">
+            <div className="flex justify-between items-start border-b border-slate-100 pb-4">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-600 flex items-center justify-center text-white shadow-md">
+                  <Truck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-black text-slate-900">Proveedores de Telas y Avíos</h3>
+                  <p className="text-xs text-slate-500">Registra y consulta proveedores textiles directamente en Supabase.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSupplierModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-5">
+              {/* Formulario Nuevo Proveedor */}
+              <form onSubmit={handleCreateSupplier} className="space-y-3">
+                <h4 className="text-xs font-black uppercase tracking-wider text-amber-800">
+                  Nuevo Proveedor Textil
+                </h4>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Razón Social / Proveedor</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ej. Importadora Textil El Puente"
+                    value={newSupplier.name}
+                    onChange={(e) => setNewSupplier({ ...newSupplier, name: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Insumos que Suministra</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ej. Tela Gabardina, Hilos, Cierres"
+                    value={newSupplier.productos_ofertados}
+                    onChange={(e) => setNewSupplier({ ...newSupplier, productos_ofertados: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-amber-200 bg-amber-50/40 text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 block mb-1">Ciudad</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Cochabamba"
+                      value={newSupplier.ciudad}
+                      onChange={(e) => setNewSupplier({ ...newSupplier, ciudad: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 block mb-1">NIT / CI</label>
+                    <input
+                      type="text"
+                      placeholder="Ej. 1020304015"
+                      value={newSupplier.nit_ci}
+                      onChange={(e) => setNewSupplier({ ...newSupplier, nit_ci: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 block mb-1">Teléfono</label>
+                    <input
+                      type="tel"
+                      placeholder="+591 4 4..."
+                      value={newSupplier.phone}
+                      onChange={(e) => setNewSupplier({ ...newSupplier, phone: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 block mb-1">Correo</label>
+                    <input
+                      type="email"
+                      placeholder="ventas@proveedor.bo"
+                      value={newSupplier.email}
+                      onChange={(e) => setNewSupplier({ ...newSupplier, email: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Dirección / Depósito</label>
+                  <input
+                    type="text"
+                    placeholder="Ej. Av. Blanco Galindo Km 4"
+                    value={newSupplier.street}
+                    onChange={(e) => setNewSupplier({ ...newSupplier, street: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:bg-amber-300 text-white text-xs font-black shadow-md transition-all flex items-center justify-center space-x-2"
+                >
+                  {submitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Truck className="w-4 h-4" />}
+                  <span>{submitting ? 'Guardando...' : 'Guardar Proveedor en BD'}</span>
+                </button>
+              </form>
+
+              {/* Lista de Proveedores Registrados */}
+              <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 flex flex-col max-h-[420px]">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                    Proveedores Activos ({suppliers.length})
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={fetchSuppliers}
+                    className="text-[11px] font-bold text-amber-700 hover:text-amber-900 flex items-center space-x-1"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${loadingSuppliers ? 'animate-spin' : ''}`} />
+                    <span>Actualizar</span>
+                  </button>
+                </div>
+
+                <div className="space-y-2.5 overflow-y-auto pr-1 flex-1">
+                  {loadingSuppliers && suppliers.length === 0 ? (
+                    <p className="text-xs text-slate-400 text-center py-8">Cargando proveedores...</p>
+                  ) : suppliers.length === 0 ? (
+                    <div className="text-center py-8">
+                      <Truck className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                      <p className="text-xs font-bold text-slate-500">No hay proveedores registrados aún.</p>
+                      <p className="text-[11px] text-slate-400 mt-1">Usa el formulario de la izquierda para registrar el primero.</p>
+                    </div>
+                  ) : (
+                    suppliers.map((sup) => (
+                      <div key={sup.id} className="bg-white p-3 rounded-xl border border-slate-200 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-black text-slate-900">{sup.name}</span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">
+                            {sup.ciudad || 'Bolivia'}
+                          </span>
+                        </div>
+                        {sup.productos_ofertados && (
+                          <p className="text-[11px] text-amber-800 font-semibold mt-1">
+                            Suministra: {sup.productos_ofertados}
+                          </p>
+                        )}
+                        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500 mt-1.5">
+                          {sup.phone && <span>Tel: {sup.phone}</span>}
+                          {sup.nit_ci && <span>NIT: {sup.nit_ci}</span>}
+                          {sup.street && <span>Dir: {sup.street}</span>}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
