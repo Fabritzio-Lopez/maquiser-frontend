@@ -166,13 +166,14 @@ export default function App() {
 
         {/* 2. VENTAS & CONTRATOS */}
         {activeTab === 'sales' && userCanAccess('sales') && (
-          <SalesView apiUrl={API_URL} />
+          <SalesView apiUrl={API_URL} backendStatus={backendStatus} />
         )}
 
         {/* 3. TALLER MRP (PRODUCCIÓN TEXTIL) */}
         {activeTab === 'production' && userCanAccess('production') && (
           <ProductionKanbanView
             apiUrl={API_URL}
+            backendStatus={backendStatus}
             canEdit={currentUser.can_edit_production}
           />
         )}
@@ -189,7 +190,7 @@ export default function App() {
                 Prendas en inventario conectadas mediante API REST a la base de datos PostgreSQL en Supabase.
               </p>
             </div>
-            <Catalog apiUrl={API_URL} onAddToCart={handleAddToCart} />
+            <Catalog apiUrl={API_URL} backendStatus={backendStatus} onAddToCart={handleAddToCart} />
           </div>
         )}
 
@@ -213,13 +214,14 @@ export default function App() {
         {activeTab === 'inventory' && userCanAccess('inventory') && (
           <InventoryView
             apiUrl={API_URL}
+            backendStatus={backendStatus}
             canEdit={currentUser.can_edit_inventory}
           />
         )}
 
         {/* 7. DIRECTORIO CRM DE COLEGIOS & CLIENTES */}
         {activeTab === 'partners' && userCanAccess('partners') && (
-          <PartnersView apiUrl={API_URL} />
+          <PartnersView apiUrl={API_URL} backendStatus={backendStatus} />
         )}
 
         {/* Pantalla de Acceso Denegado si se intenta forzar un tab no permitido */}

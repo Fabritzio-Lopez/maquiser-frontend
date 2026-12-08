@@ -4,7 +4,7 @@ import {
   Search, Plus, X, ArrowUpRight, RefreshCw, Sparkles
 } from 'lucide-react'
 
-export default function InventoryView({ apiUrl, canEdit = true }) {
+export default function InventoryView({ apiUrl, backendStatus, canEdit = true }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [filterCat, setFilterCat] = useState('todos')
@@ -17,6 +17,7 @@ export default function InventoryView({ apiUrl, canEdit = true }) {
   const [restockAmount, setRestockAmount] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
 
   // Formulario de nuevo insumo
   const [newInsumo, setNewInsumo] = useState({
@@ -44,7 +45,7 @@ export default function InventoryView({ apiUrl, canEdit = true }) {
 
   useEffect(() => {
     fetchInventory()
-  }, [apiUrl])
+  }, [apiUrl, backendStatus])
 
   // Crear nuevo insumo en PostgreSQL / Supabase
   const handleCreateInsumo = async (e) => {
@@ -52,6 +53,7 @@ export default function InventoryView({ apiUrl, canEdit = true }) {
     if (!newInsumo.name.trim()) return
 
     setSubmitting(true)
+    setErrorMsg('')
     try {
       const res = await fetch(`${apiUrl}/api/v1/inventory`, {
         method: 'POST',
@@ -63,20 +65,12 @@ export default function InventoryView({ apiUrl, canEdit = true }) {
         })
       })
 
-      if (res.ok) {
-        const created = await res.json()
-        setItems(prev => [created, ...prev])
-      } else {
-        // Fallback local si el backend está en modo offline
-        const mockItem = {
-          id: Date.now(),
-          ...newInsumo,
-          stock_quantity: Number(newInsumo.stock_quantity),
-          min_quantity: Number(newInsumo.min_quantity)
-        }
-        setItems(prev => [mockItem, ...prev])
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.detail || 'Error al registrar en Supabase PostgreSQL')
       }
 
+      setItems(prev => [data, ...prev])
       setShowCreateModal(false)
       setNewInsumo({
         name: '',
@@ -86,20 +80,10 @@ export default function InventoryView({ apiUrl, canEdit = true }) {
         unit_measure: 'metros',
         location: 'Almacén Central de Telas - Estante A1'
       })
-      setSuccessMsg(`¡Insumo "${newInsumo.name}" registrado correctamente!`)
-      setTimeout(() => setSuccessMsg(''), 4000)
-    } catch {
-      // Fallback local ante desconexión
-      const mockItem = {
-        id: Date.now(),
-        ...newInsumo,
-        stock_quantity: Number(newInsumo.stock_quantity),
-        min_quantity: Number(newInsumo.min_quantity)
-      }
-      setItems(prev => [mockItem, ...prev])
-      setShowCreateModal(false)
-      setSuccessMsg(`¡Insumo registrado en almacén local!`)
-      setTimeout(() => setSuccessMsg(''), 4000)
+      setSuccessMsg(`¡Insumo "${data.name}" guardado permanentemente en Supabase PostgreSQL!`)
+      setTimeout(() => setSuccessMsg(''), 5000)
+    } catch (err) {
+      setErrorMsg(`No se pudo guardar en la base de datos: ${err.message}. Verifica que el servidor en Render esté activo.`)
     } finally {
       setSubmitting(false)
     }
@@ -112,6 +96,7 @@ export default function InventoryView({ apiUrl, canEdit = true }) {
 
     const qtyToAdd = Number(restockAmount)
     setSubmitting(true)
+    setErrorMsg('')
 
     try {
       const res = await fetch(`${apiUrl}/api/v1/inventory/${selectedItemForRestock.id}/restock`, {
@@ -120,24 +105,18 @@ export default function InventoryView({ apiUrl, canEdit = true }) {
         body: JSON.stringify({ quantity: qtyToAdd })
       })
 
-      if (res.ok) {
-        const updated = await res.json()
-        setItems(prev => prev.map(it => it.id === selectedItemForRestock.id ? { ...it, stock_quantity: updated.stock_quantity } : it))
-      } else {
-        // Fallback local
-        setItems(prev => prev.map(it => it.id === selectedItemForRestock.id ? { ...it, stock_quantity: Number(it.stock_quantity) + qtyToAdd } : it))
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.detail || 'Error al actualizar stock en Supabase')
       }
 
+      setItems(prev => prev.map(it => it.id === selectedItemForRestock.id ? { ...it, stock_quantity: data.stock_quantity } : it))
       setShowRestockModal(false)
-      setSuccessMsg(`Se añadieron +${qtyToAdd} ${selectedItemForRestock.unit_measure} a "${selectedItemForRestock.name}".`)
-      setTimeout(() => setSuccessMsg(''), 4000)
+      setSuccessMsg(`Stock actualizado en Supabase (+${qtyToAdd} ${selectedItemForRestock.unit_measure} para "${selectedItemForRestock.name}").`)
+      setTimeout(() => setSuccessMsg(''), 5000)
       setRestockAmount('')
-    } catch {
-      setItems(prev => prev.map(it => it.id === selectedItemForRestock.id ? { ...it, stock_quantity: Number(it.stock_quantity) + qtyToAdd } : it))
-      setShowRestockModal(false)
-      setSuccessMsg(`Stock actualizado localmente (+${qtyToAdd} ${selectedItemForRestock.unit_measure}).`)
-      setTimeout(() => setSuccessMsg(''), 4000)
-      setRestockAmount('')
+    } catch (err) {
+      setErrorMsg(`Error al guardar recarga en Supabase: ${err.message}`)
     } finally {
       setSubmitting(false)
     }
@@ -166,6 +145,19 @@ export default function InventoryView({ apiUrl, canEdit = true }) {
 
   return (
     <div className="space-y-6 animate-fadeIn pb-12">
+      {/* Mensaje de Error / Feedback */}
+      {errorMsg && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-bold flex items-center justify-between shadow-sm animate-fadeIn">
+          <div className="flex items-center space-x-2">
+            <AlertTriangle className="w-4 h-4 text-rose-600" />
+            <span>{errorMsg}</span>
+          </div>
+          <button onClick={() => setErrorMsg('')} className="text-rose-600 hover:text-rose-800">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Mensaje de Éxito / Feedback */}
       {successMsg && (
         <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold flex items-center justify-between shadow-sm animate-fadeIn">

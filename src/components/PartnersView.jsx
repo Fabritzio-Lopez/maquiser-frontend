@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Users, Plus, Search, Building2, GraduationCap, Phone, Mail, MapPin } from 'lucide-react'
 
-export default function PartnersView({ apiUrl }) {
+export default function PartnersView({ apiUrl, backendStatus }) {
   const [partners, setPartners] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
@@ -14,7 +14,7 @@ export default function PartnersView({ apiUrl }) {
     fetch(`${apiUrl}/api/v1/partners`)
       .then(res => res.json())
       .then(data => {
-        setPartners(data)
+        if (Array.isArray(data)) setPartners(data)
         setLoading(false)
       })
       .catch(() => setLoading(false))
@@ -22,22 +22,24 @@ export default function PartnersView({ apiUrl }) {
 
   useEffect(() => {
     fetchPartners()
-  }, [apiUrl])
+  }, [apiUrl, backendStatus])
 
-  const handleCreatePartner = (e) => {
+  const handleCreatePartner = async (e) => {
     e.preventDefault()
-    fetch(`${apiUrl}/api/v1/partners`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newPartner)
-    })
-      .then(res => res.json())
-      .then(created => {
-        setPartners([created, ...partners])
-        setShowModal(false)
-        setNewPartner({ name: '', tipo_cliente: 'colegio', ciudad: 'Cochabamba', phone: '', email: '', nit_ci: '' })
+    try {
+      const res = await fetch(`${apiUrl}/api/v1/partners`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newPartner)
       })
-      .catch(err => alert('Error al crear institución: ' + err.message))
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.detail || 'Error al registrar cliente en Supabase')
+      setPartners([data, ...partners])
+      setShowModal(false)
+      setNewPartner({ name: '', tipo_cliente: 'colegio', ciudad: 'Cochabamba', phone: '', email: '', nit_ci: '' })
+    } catch (err) {
+      alert('No se pudo guardar en Supabase: ' + err.message)
+    }
   }
 
   const filtered = partners.filter(p => {

@@ -53,10 +53,11 @@ const DEMO_PRODUCTS = [
   }
 ]
 
-export default function Catalog({ apiUrl, onAddToCart }) {
+export default function Catalog({ apiUrl, backendStatus, onAddToCart }) {
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [saveNotice, setSaveNotice] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('todos')
   const [showAddModal, setShowAddModal] = useState(false)
@@ -90,7 +91,7 @@ export default function Catalog({ apiUrl, onAddToCart }) {
 
   useEffect(() => {
     fetchProducts()
-  }, [apiUrl])
+  }, [apiUrl, backendStatus])
 
   // Crear nuevo producto en Supabase mediante POST
   const handleCreateProduct = async (e) => {
@@ -110,11 +111,13 @@ export default function Catalog({ apiUrl, onAddToCart }) {
         body: JSON.stringify(payload)
       })
 
-      if (!res.ok) throw new Error('Error al registrar en Supabase')
-      const created = await res.json()
-      setProducts([created, ...products])
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.detail || 'Error al registrar en Supabase')
+      setProducts([data, ...products])
       setShowAddModal(false)
       setNewProduct({ name: '', price: '', stock: '', image_url: '' })
+      setSaveNotice(`¡Producto "${data.name}" guardado permanentemente en Supabase PostgreSQL!`)
+      setTimeout(() => setSaveNotice(''), 5000)
     } catch (err) {
       alert(`No se pudo guardar en Supabase: ${err.message}`)
     } finally {
@@ -161,6 +164,14 @@ export default function Catalog({ apiUrl, onAddToCart }) {
           </button>
         </div>
       </div>
+
+      {/* Confirmación de guardado */}
+      {saveNotice && (
+        <div className="flex items-center space-x-2 p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs font-bold">
+          <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-600" />
+          <span>{saveNotice}</span>
+        </div>
+      )}
 
       {/* Alerta informativa si está en modo demo */}
       {error && (

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Plus, Search, Filter, CheckCircle2, Clock, Truck, FileText, DollarSign } from 'lucide-react'
 
-export default function SalesView({ apiUrl }) {
+export default function SalesView({ apiUrl, backendStatus }) {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
@@ -14,7 +14,7 @@ export default function SalesView({ apiUrl }) {
     fetch(`${apiUrl}/api/v1/sales`)
       .then(res => res.json())
       .then(data => {
-        setOrders(data)
+        if (Array.isArray(data)) setOrders(data)
         setLoading(false)
       })
       .catch(() => setLoading(false))
@@ -22,39 +22,46 @@ export default function SalesView({ apiUrl }) {
 
   useEffect(() => {
     fetchOrders()
-  }, [apiUrl])
+  }, [apiUrl, backendStatus])
 
-  const handleCreateOrder = (e) => {
+  const handleCreateOrder = async (e) => {
     e.preventDefault()
-    fetch(`${apiUrl}/api/v1/sales`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        partner_name: newOrder.partner_name,
-        amount_total: parseFloat(newOrder.amount_total) || 0,
-        notes: newOrder.notes,
-        state: newOrder.state
+    try {
+      const res = await fetch(`${apiUrl}/api/v1/sales`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          partner_name: newOrder.partner_name,
+          amount_total: parseFloat(newOrder.amount_total) || 0,
+          notes: newOrder.notes,
+          state: newOrder.state
+        })
       })
-    })
-      .then(res => res.json())
-      .then(created => {
-        setOrders([created, ...orders])
-        setShowModal(false)
-        setNewOrder({ partner_name: '', amount_total: '', notes: '', state: 'confirmado' })
-      })
-      .catch(err => alert('Error al crear pedido: ' + err.message))
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.detail || 'Error al guardar pedido en Supabase')
+      setOrders([data, ...orders])
+      setShowModal(false)
+      setNewOrder({ partner_name: '', amount_total: '', notes: '', state: 'confirmado' })
+    } catch (err) {
+      alert('No se pudo guardar en Supabase: ' + err.message)
+    }
   }
 
-  const handleUpdateStatus = (orderId, newState) => {
-    fetch(`${apiUrl}/api/v1/sales/${orderId}/status`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ state: newState })
-    })
-      .then(() => {
-        setOrders(orders.map(o => o.id === orderId ? { ...o, state: newState } : o))
+  const handleUpdateStatus = async (orderId, newState) => {
+    try {
+      const res = await fetch(`${apiUrl}/api/v1/sales/${orderId}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: newState })
       })
-      .catch(() => {})
+      if (!res.ok) {
+        const data = await res.json()
+        throw new Error(data.detail || 'Error al actualizar en Supabase')
+      }
+      setOrders(orders.map(o => o.id === orderId ? { ...o, state: newState } : o))
+    } catch (err) {
+      alert('Error al actualizar pedido: ' + err.message)
+    }
   }
 
   const filteredOrders = orders.filter(o => {

@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react'
-import { Scissors, Factory, CheckCircle2, ArrowRight, ShieldCheck, Clock, Users, Eye } from 'lucide-react'
+import {
+  Scissors, Factory, CheckCircle2, ArrowRight, ShieldCheck,
+  Clock, Eye, Plus, RefreshCw, X, AlertTriangle
+} from 'lucide-react'
 
 const STAGES = [
   { id: 'corte', title: '1. Corte de Tela', icon: Scissors, color: 'border-blue-500 bg-blue-50 text-blue-700' },
@@ -9,16 +12,27 @@ const STAGES = [
   { id: 'terminado', title: '5. Listo para Entrega', icon: CheckCircle2, color: 'border-emerald-500 bg-emerald-50 text-emerald-700' },
 ]
 
-export default function ProductionKanbanView({ apiUrl, canEdit = true }) {
+export default function ProductionKanbanView({ apiUrl, backendStatus, canEdit = true }) {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
+  const [busyId, setBusyId] = useState(null)
+  const [toast, setToast] = useState(null)
+  const [showCreateModal, setShowCreateModal] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [newOrder, setNewOrder] = useState({
+    product_name: 'Uniforme Escolar Completo Varón',
+    partner_name: 'Colegio San Ignacio',
+    quantity: 100,
+    state: 'corte',
+    responsible: 'Taller de Corte Central'
+  })
 
   const fetchProduction = () => {
     setLoading(true)
     fetch(`${apiUrl}/api/v1/production`)
       .then(res => res.json())
       .then(data => {
-        setOrders(data)
+        if (Array.isArray(data)) setOrders(data)
         setLoading(false)
       })
       .catch(() => setLoading(false))
@@ -26,28 +40,95 @@ export default function ProductionKanbanView({ apiUrl, canEdit = true }) {
 
   useEffect(() => {
     fetchProduction()
-  }, [apiUrl])
+  }, [apiUrl, backendStatus])
 
-  const handleAdvanceStage = (orderId, currentStage) => {
+  const handleAdvanceStage = async (orderId, currentStage) => {
     if (!canEdit) return
     const stageFlow = ['corte', 'confeccion', 'bordado', 'control_calidad', 'terminado']
     const nextIdx = stageFlow.indexOf(currentStage) + 1
-    if (nextIdx < stageFlow.length) {
-      const nextStage = stageFlow[nextIdx]
-      fetch(`${apiUrl}/api/v1/production/${orderId}/status`, {
+    if (nextIdx >= stageFlow.length) return
+
+    const nextStage = stageFlow[nextIdx]
+    const stageTitle = STAGES.find(s => s.id === nextStage)?.title || nextStage
+    setBusyId(orderId)
+    setToast(null)
+    try {
+      const res = await fetch(`${apiUrl}/api/v1/production/${orderId}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ state: nextStage })
       })
-        .then(() => {
-          setOrders(orders.map(o => o.id === orderId ? { ...o, state: nextStage } : o))
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.detail || 'Error al actualizar en Supabase')
+      }
+      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, state: nextStage } : o))
+      setToast({ ok: true, text: `Orden actualizada a "${stageTitle}" y guardada permanentemente en Supabase PostgreSQL.` })
+      setTimeout(() => setToast(null), 5000)
+    } catch (err) {
+      setToast({ ok: false, text: `No se pudo guardar el cambio en Supabase: ${err.message}` })
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleCreateProduction = async (e) => {
+    e.preventDefault()
+    if (!canEdit) return
+    setCreating(true)
+    setToast(null)
+    try {
+      const res = await fetch(`${apiUrl}/api/v1/production`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...newOrder,
+          quantity: parseInt(newOrder.quantity, 10) || 1
         })
-        .catch(() => {})
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.detail || 'Error al registrar orden en Supabase')
+      }
+      setOrders(prev => [data, ...prev])
+      setShowCreateModal(false)
+      setNewOrder({
+        product_name: 'Uniforme Escolar Completo Varón',
+        partner_name: 'Colegio San Ignacio',
+        quantity: 100,
+        state: 'corte',
+        responsible: 'Taller de Corte Central'
+      })
+      setToast({ ok: true, text: `¡Orden ${data.name} registrada en Supabase PostgreSQL!` })
+      setTimeout(() => setToast(null), 5000)
+    } catch (err) {
+      setToast({ ok: false, text: `Error al crear orden: ${err.message}` })
+    } finally {
+      setCreating(false)
     }
   }
 
   return (
     <div className="space-y-6 animate-fadeIn">
+      {/* Feedback de guardado en Supabase */}
+      {toast && (
+        <div
+          className={`p-4 rounded-2xl text-xs font-bold flex items-center justify-between shadow-sm animate-fadeIn ${
+            toast.ok
+              ? 'bg-emerald-50 border border-emerald-300 text-emerald-800'
+              : 'bg-rose-50 border border-rose-300 text-rose-800'
+          }`}
+        >
+          <div className="flex items-center space-x-2">
+            {toast.ok ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <AlertTriangle className="w-4 h-4 text-rose-600" />}
+            <span>{toast.text}</span>
+          </div>
+          <button onClick={() => setToast(null)} className="p-1 opacity-70 hover:opacity-100">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Cabecera */}
       <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -56,20 +137,39 @@ export default function ProductionKanbanView({ apiUrl, canEdit = true }) {
           </span>
           <h2 className="text-2xl font-black text-slate-900 mt-2">Flujo de Producción en Taller</h2>
           <p className="text-xs text-slate-500 mt-1">
-            Control de lotes en estaciones de tendido, corte, costura y bordadora Tajima computarizada.
+            Control de lotes en estaciones de tendido, corte, costura y bordadora Tajima computarizada (persistencia en Supabase).
           </p>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center flex-wrap gap-2">
+          <button
+            onClick={fetchProduction}
+            className="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition-all"
+            title="Recargar órdenes desde Supabase"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+
           {!canEdit && (
             <div className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold">
               <Eye className="w-3.5 h-3.5 text-blue-600" />
               <span>Modo Consulta (Solo Lectura)</span>
             </div>
           )}
-          <span className="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-xl">
+
+          <span className="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-2 rounded-xl">
             Lotes Activos: <strong>{orders.filter(o => o.state !== 'terminado').length}</strong>
           </span>
+
+          {canEdit && (
+            <button
+              onClick={() => setShowCreateModal(true)}
+              className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-md transition-all active:scale-95"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nueva Orden MRP</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -124,9 +224,10 @@ export default function ProductionKanbanView({ apiUrl, canEdit = true }) {
                           canEdit ? (
                             <button
                               onClick={() => handleAdvanceStage(ord.id, ord.state)}
-                              className="w-full flex items-center justify-center space-x-1 py-1.5 px-2 bg-slate-900 hover:bg-blue-600 text-white rounded-xl text-[11px] font-bold transition-all active:scale-95"
+                              disabled={busyId === ord.id}
+                              className="w-full flex items-center justify-center space-x-1 py-1.5 px-2 bg-slate-900 hover:bg-blue-600 text-white rounded-xl text-[11px] font-bold transition-all active:scale-95 disabled:opacity-50"
                             >
-                              <span>Avanzar Etapa</span>
+                              <span>{busyId === ord.id ? 'Guardando...' : 'Avanzar Etapa'}</span>
                               <ArrowRight className="w-3 h-3" />
                             </button>
                           ) : (
@@ -150,6 +251,101 @@ export default function ProductionKanbanView({ apiUrl, canEdit = true }) {
           )
         })}
       </div>
+
+      {/* Modal: Nueva Orden de Producción */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-100">
+              <h3 className="text-lg font-black text-slate-900">Nueva Orden de Producción (MRP)</h3>
+              <button onClick={() => setShowCreateModal(false)} className="text-slate-400 hover:text-slate-700">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateProduction} className="space-y-4 mt-4">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Prenda / Producto a Confeccionar</label>
+                <input
+                  type="text"
+                  required
+                  value={newOrder.product_name}
+                  onChange={(e) => setNewOrder({ ...newOrder, product_name: e.target.value })}
+                  placeholder="Ej. Chaqueta Escolar Sastre"
+                  className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-purple-600 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Colegio / Empresa Cliente</label>
+                <input
+                  type="text"
+                  required
+                  value={newOrder.partner_name}
+                  onChange={(e) => setNewOrder({ ...newOrder, partner_name: e.target.value })}
+                  placeholder="Ej. Colegio San Ignacio"
+                  className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-purple-600 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Cantidad (Unidades)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={newOrder.quantity}
+                    onChange={(e) => setNewOrder({ ...newOrder, quantity: e.target.value })}
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-purple-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Estación Inicial</label>
+                  <select
+                    value={newOrder.state}
+                    onChange={(e) => setNewOrder({ ...newOrder, state: e.target.value })}
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-purple-600 focus:outline-none"
+                  >
+                    <option value="corte">1. Corte de Tela</option>
+                    <option value="confeccion">2. Confección</option>
+                    <option value="bordado">3. Bordado</option>
+                    <option value="control_calidad">4. Control de Calidad</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Área / Responsable</label>
+                <input
+                  type="text"
+                  required
+                  value={newOrder.responsible}
+                  onChange={(e) => setNewOrder({ ...newOrder, responsible: e.target.value })}
+                  className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-purple-600 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end space-x-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="px-5 py-2 text-xs font-bold bg-purple-700 hover:bg-purple-800 text-white rounded-xl shadow-md disabled:opacity-50"
+                >
+                  {creating ? 'Guardando...' : 'Guardar en Supabase'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
