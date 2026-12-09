@@ -124,6 +124,11 @@ export default function App() {
     setCartItems(prev => prev.filter((_, i) => i !== index))
   }
 
+  const handleUpdateItemQty = (index, quantity) => {
+    const qty = Math.max(1, parseInt(quantity, 10) || 1)
+    setCartItems(prev => prev.map((item, i) => (i === index ? { ...item, quantity: qty } : item)))
+  }
+
   const handleClearCart = () => {
     setCartItems([])
   }
@@ -255,6 +260,7 @@ export default function App() {
         onClose={() => setIsModalOpen(false)}
         cartItems={cartItems}
         onRemoveItem={handleRemoveItem}
+        onUpdateQuantity={handleUpdateItemQty}
         onClearCart={handleClearCart}
         apiUrl={API_URL}
         currentUser={currentUser}
